@@ -1,4 +1,5 @@
-﻿using Lively.Common;
+﻿// Modified 2026-12-19 by hyG0611 to host the wallpaper audio controls in the existing tray menu.
+using Lively.Common;
 using Lively.Common.Factories;
 using Lively.Common.Helpers;
 using Lively.Common.Services;
@@ -29,6 +30,7 @@ namespace Lively.Services
         private readonly static Icon appIconGrey = Properties.Icons.appicon_grey;
         private readonly NotifyIcon notifyIcon = new();
         private readonly Random rng = new();
+        private readonly MusicControls musicControls;
         private bool disposedValue;
 
         private readonly IRunnerService runner;
@@ -79,13 +81,21 @@ namespace Lively.Services
                 //Font = new System.Drawing.Font("Segoe UI", 10F),
             };
             SetTheme(userSettings.Settings.ApplicationTheme);
-            notifyIcon.ContextMenuStrip.Opening += ContextMenuStrip_Opening;
 
             // Menu registrations
             var openAppTrayMenu = new ToolStripMenuItem(GetMenuItemString(TrayMenuItem.openApp), Properties.Icons.icons8_application_window_96);
             openAppTrayMenu.Click += (s, e) => runner.ShowUI();
             notifyIcon.ContextMenuStrip.Items.Add(openAppTrayMenu);
             trayMenuItems[TrayMenuItem.openApp] = openAppTrayMenu;
+
+            notifyIcon.ContextMenuStrip.Items.Add(CreateToolStripSeparator(toolStripColor));
+            musicControls = new MusicControls(notifyIcon.ContextMenuStrip,
+                () => userSettings.Settings.AudioVolumeGlobal,
+                volume => userSettings.Settings.AudioVolumeGlobal = volume,
+                () => userSettings.Save<SettingsModel>(),
+                Path.Combine(Path.GetDirectoryName(Constants.CommonPaths.UserSettingsPath), "TrayMusicVolume.txt"));
+            notifyIcon.ContextMenuStrip.Opening += ContextMenuStrip_Opening;
+            NLog.LogManager.GetCurrentClassLogger().Info("Wallpaper volume controls added to Lively tray menu");
 
             var closeWallpaperTrayMenu = new ToolStripMenuItem(GetMenuItemString(TrayMenuItem.closeWallpaper), null);
             closeWallpaperTrayMenu.Click += (s, e) => desktopCore.CloseAllWallpapers();
@@ -425,6 +435,7 @@ namespace Lively.Services
             {
                 if (disposing)
                 {
+                    musicControls?.Dispose();
                     notifyIcon.Visible = false;
                     notifyIcon?.Icon?.Dispose();
                     notifyIcon?.Dispose();
